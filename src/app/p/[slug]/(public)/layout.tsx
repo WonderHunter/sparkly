@@ -13,7 +13,7 @@ import { SparkMark } from "@/components/ui/misc";
 import { getViewer } from "@/lib/auth";
 import { getFundingSettings, getTeacherBudget, listInvestments } from "@/lib/data/funding";
 import { findRenamedSlug, getProjectPage, isFollowing, listCategories, listCharacters, listEmotions } from "@/lib/data/projects";
-import { parseVideoUrl } from "@/lib/domain/video";
+import { parseVideoUrl, VIDEO_IFRAME_ALLOW } from "@/lib/domain/video";
 import { PLATFORM_LABEL } from "@/lib/types";
 import { pluralize } from "@/lib/utils";
 import { toggleFollow } from "../actions";
@@ -99,7 +99,7 @@ export default async function ProjectLayout({ params, children }: LayoutProps<"/
             <iframe
               src={video.embedUrl}
               title={`Vidéo de présentation de ${project.title}`}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allow={VIDEO_IFRAME_ALLOW}
               allowFullScreen
               loading="lazy"
               className="absolute inset-0 h-full w-full"

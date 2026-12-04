@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { removeUnusedDocuments } from "@/lib/data/documents";
 import { getEditContext } from "@/lib/data/editor";
 import { missingForPublish } from "@/lib/domain/publish";
 import { isEmptyRichText, sanitizeRichText } from "@/lib/domain/sanitize";
@@ -105,6 +107,7 @@ export async function updateStory(slug: string, _prev: FormState, formData: Form
     .eq("id", project.id);
   if (error) return { error: "Enregistrement impossible." };
 
+  after(() => removeUnusedDocuments(project.id));
   refresh(project.slug);
   return { ok: true, message: "Description enregistrée." };
 }
@@ -201,6 +204,7 @@ export async function savePost(slug: string, postId: string | null, _prev: FormS
     if (error) return { error: "Enregistrement impossible." };
   }
 
+  after(() => removeUnusedDocuments(project.id));
   refresh(project.slug);
   redirect(`/p/${project.slug}/edit/devlog?saved=${d.publish ? "published" : "draft"}`);
 }
@@ -209,6 +213,7 @@ export async function deletePost(slug: string, postId: string) {
   const { project } = await getEditContext(slug);
   const supabase = await createClient();
   await supabase.from("posts").delete().eq("id", postId).eq("project_id", project.id);
+  after(() => removeUnusedDocuments(project.id));
   refresh(project.slug);
 }
 
@@ -350,6 +355,7 @@ export async function deleteProject(slug: string, _prev: FormState, formData: Fo
   const supabase = await createClient();
   const { error } = await supabase.from("projects").delete().eq("id", project.id);
   if (error) return { error: "Suppression impossible." };
+  after(() => removeUnusedDocuments(project.id, { all: true }));
   revalidatePath("/", "layout");
   redirect("/dashboard?deleted=1");
 }

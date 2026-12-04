@@ -5,6 +5,9 @@ export interface VideoEmbed {
   thumbnailUrl: string | null;
 }
 
+/** Permissions accordées aux lecteurs vidéo intégrés (présentation du projet, vidéos des textes). */
+export const VIDEO_IFRAME_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+
 /** Transforme une URL YouTube ou Vimeo en lecteur intégrable (les vidéos ne sont pas hébergées). */
 export function parseVideoUrl(raw: string | null | undefined): VideoEmbed | null {
   if (!raw) return null;

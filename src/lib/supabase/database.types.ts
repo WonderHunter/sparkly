@@ -797,6 +797,14 @@ isOneToOne: false
 "normalize_title":
 { Args: { "p_title": string }; Returns: string
                            },
+"project_document_objects":
+{ Args: { "p_project": string }; Returns: {
+              "created_at": string,"name": string
+            }[]
+                           },
+"project_documents_count":
+{ Args: { "p_folder": string }; Returns: number
+                           },
 "project_is_fundable":
 { Args: { "p_project": string }; Returns: boolean
                            },
