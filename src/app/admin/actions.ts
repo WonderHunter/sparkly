@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireAdmin, requireStaff } from "@/lib/auth";
 import { AGENT_SCOPES, DISABLEABLE_SCOPES } from "@/lib/agents/scopes";
+import { removeUnusedDocuments } from "@/lib/data/documents";
 import { slugify } from "@/lib/domain/slug";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -76,7 +78,8 @@ export async function adminDeleteProject(projectId: string) {
   await requireAdmin();
   if (!uuid.safeParse(projectId).success) return;
   const supabase = await createClient();
-  await supabase.from("projects").delete().eq("id", projectId);
+  const { error } = await supabase.from("projects").delete().eq("id", projectId);
+  if (!error) after(() => removeUnusedDocuments(projectId, { all: true }));
   revalidatePath("/", "layout");
 }
 

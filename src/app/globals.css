@@ -131,6 +131,79 @@ body {
   max-width: 100%;
   height: auto;
 }
+/* Tableaux : défilement horizontal sur petit écran plutôt qu'un débordement. */
+.prose-sparkly table,
+.prose-sparkly .tableWrapper {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.prose-sparkly .tableWrapper table {
+  display: table;
+  overflow: visible;
+}
+.prose-sparkly table {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.prose-sparkly th,
+.prose-sparkly td {
+  border: 1px solid var(--border);
+  padding: 0.45em 0.75em;
+  text-align: left;
+  vertical-align: top;
+  min-width: 6em;
+  position: relative;
+}
+.prose-sparkly th {
+  background: var(--surface-muted);
+  font-weight: 700;
+}
+.prose-sparkly th > p,
+.prose-sparkly td > p {
+  margin: 0;
+}
+/* Éditeur : cellules sélectionnées. */
+.tiptap .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--spark) 15%, transparent);
+  pointer-events: none;
+}
+/* Documents joints : lien vers le stockage « project-documents », affiché comme une pièce jointe. */
+.prose-sparkly a[href*="/storage/v1/object/public/project-documents/"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.25em 0.8em 0.25em 0.6em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+.prose-sparkly a[href*="/storage/v1/object/public/project-documents/"]::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M10 9H8'/%3E%3Cpath d='M16 13H8'/%3E%3Cpath d='M16 17H8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.prose-sparkly a[href*="/storage/v1/object/public/project-documents/"]:hover {
+  border-color: var(--spark);
+}
+/* Vidéos YouTube / Vimeo insérées dans le texte. */
+.prose-sparkly iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #0c0a09;
+}
 .prose-sparkly code {
   background: var(--surface-muted);
   padding: 0.1em 0.35em;
