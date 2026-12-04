@@ -13,7 +13,13 @@ export class ToolError extends Error {}
 type Sql = postgres.TransactionSql;
 
 const slug = z.string().trim().min(1).max(80).describe("Adresse du projet, ex. « orbit-smash »");
-const markdown = (max: number) => z.string().max(max).describe("Texte en Markdown simple : ## titres, **gras**, *italique*, listes, liens.");
+const markdown = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .describe(
+      "Texte en Markdown : ## titres, **gras**, *italique*, listes, liens, images ![](url), tableaux | a | b |, blocs de code. Pour une vidéo, mets son adresse YouTube ou Vimeo seule sur une ligne.",
+    );
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ.");
 const link = z
   .string()
@@ -98,7 +104,8 @@ export const WRITE_TOOLS: ToolDefinition[] = [
   {
     name: "modifier_description",
     title: "Modifier la description d'un projet",
-    description: "Remplace la description complète (onglet « Le projet ») d'un de tes projets.",
+    description:
+      "Remplace la description complète (onglet « Le projet ») d'un de tes projets. Pour la modifier sans rien perdre, pars du texte rendu par voir_projet.",
     scope: "projet",
     write: true,
     inputSchema: z.object({ slug, texte: markdown(50_000) }),
@@ -245,7 +252,8 @@ export const WRITE_TOOLS: ToolDefinition[] = [
   {
     name: "modifier_devlog",
     title: "Modifier une mise à jour",
-    description: "Modifie le titre, le texte ou le jalon d'une mise à jour (brouillon ou publiée), par son identifiant (voir mes_devlogs).",
+    description:
+      "Modifie le titre, le texte ou le jalon d'une mise à jour (brouillon ou publiée), par son identifiant (voir mes_devlogs). texte remplace tout le texte : pars du texte complet rendu par mes_devlogs avec id, sinon les vidéos, tableaux et documents joints absents de ton texte sont perdus.",
     scope: "devlog",
     write: true,
     inputSchema: z.object({
