@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { consumeConfirmation, createConfirmation } from "./confirmations";
+import { htmlToMarkdown, truncateMarkdown } from "./markdown";
 import { asUser, db } from "./db";
 import { STAFF_TOOLS } from "./mcp-staff-tools";
 import { ToolError, WRITE_TOOLS } from "./mcp-write-tools";
@@ -92,7 +93,8 @@ const READ_TOOLS: ToolDefinition[] = [
   {
     name: "voir_projet",
     title: "Voir un projet",
-    description: "Détail d'un projet : accroche, contraintes, avancée, équipe, planning, FAQ et financement.",
+    description:
+      "Détail d'un projet : accroche, contraintes, avancée, équipe, planning, FAQ et financement. La description est en Markdown (liens, images, tableaux ; une vidéo est son adresse YouTube ou Vimeo seule sur sa ligne).",
     scope: "lecture",
     inputSchema: slugInput,
     run: (id, input) =>
@@ -102,9 +104,8 @@ const READ_TOOLS: ToolDefinition[] = [
                  emotion_name as emotion, starts_on as debut, ends_on as fin, funded_amount as finance, backers_count as financeurs
           from public.project_cards where slug = ${input.slug as string}`;
         if (!project) return { erreur: "Projet introuvable (ou non visible pour toi)." };
-        const [extra] = await sql`
-          select regexp_replace(story, '<[^>]+>', ' ', 'g') as description, game_url, repo_url, site_url
-          from public.projects where id = ${project.id}`;
+        const [{ story, ...links }] = await sql<{ story: string }[]>`
+          select story, game_url, repo_url, site_url from public.projects where id = ${project.id}`;
         const team = await sql`
           select p.display_name as nom, m.role, nullif(m.team_title, '') as titre
           from public.project_members m join public.profiles p on p.id = m.user_id
@@ -114,45 +115,54 @@ const READ_TOOLS: ToolDefinition[] = [
           from public.milestones where project_id = ${project.id} order by position`;
         const faq = await sql`select question, answer as reponse from public.faqs where project_id = ${project.id} order by position`;
         const rest = Object.fromEntries(Object.entries(project).filter(([key]) => key !== "id"));
-        return { avertissement: UNTRUSTED, ...rest, ...extra, equipe: team, planning, faq };
+        return { avertissement: UNTRUSTED, ...rest, description: htmlToMarkdown(story), ...links, equipe: team, planning, faq };
       }),
   },
   {
     name: "voir_actualites",
     title: "Actualités d'un projet",
-    description: "Les mises à jour publiées d'un projet (devlog), de la plus récente à la plus ancienne.",
+    description:
+      "Les mises à jour publiées d'un projet (devlog), de la plus récente à la plus ancienne, avec un extrait de leur texte ; indique numero pour le texte complet. Le texte est en Markdown : liens (dont les documents joints), images, tableaux, et chaque vidéo est son adresse YouTube ou Vimeo seule sur sa ligne. images : les photos de la galerie.",
     scope: "lecture",
     inputSchema: slugInput.extend({ numero: z.number().int().min(1).optional().describe("Numéro d'une mise à jour pour son texte complet") }),
     run: (id, input) =>
       asUser(id.userId, async (sql) => {
-        const posts = await sql`
-          select po.number as numero, po.title as titre, po.published_at as publiee_le,
-                 ${input.numero ? sql`regexp_replace(po.body, '<[^>]+>', ' ', 'g')` : sql`left(regexp_replace(po.body, '<[^>]+>', ' ', 'g'), 280)`} as texte,
-                 cardinality(po.images) as images
+        const posts = await sql<{ numero: number; titre: string; publiee_le: string; body: string; images: string[] }[]>`
+          select po.number as numero, po.title as titre, po.published_at as publiee_le, po.body, po.images
           from public.posts po join public.projects p on p.id = po.project_id
           where p.slug = ${input.slug as string} and po.status = 'published'
             ${input.numero ? sql`and po.number = ${input.numero as number}` : sql``}
           order by po.number desc limit 20`;
-        return { avertissement: UNTRUSTED, actualites: posts };
+        const actualites = posts.map(({ body, images, ...post }) => {
+          const texte = htmlToMarkdown(body);
+          return { ...post, texte: input.numero ? texte : truncateMarkdown(texte, 280), images };
+        });
+        return { avertissement: UNTRUSTED, actualites };
       }),
   },
   {
     name: "mes_devlogs",
     title: "Mises à jour d'un de mes projets",
-    description: "Toutes les mises à jour d'un projet dont tu fais partie, brouillons compris, avec leur identifiant (pour les modifier ou les publier).",
+    description:
+      "Toutes les mises à jour d'un projet dont tu fais partie, brouillons compris, avec leur identifiant (pour les modifier ou les publier). Indique id pour le texte complet d'une mise à jour, en Markdown, à reprendre tel quel dans modifier_devlog pour ne rien perdre (vidéos, tableaux, documents joints).",
     scope: "lecture",
-    inputSchema: slugInput,
+    inputSchema: slugInput.extend({ id: z.uuid().optional().describe("Identifiant d'une mise à jour pour son texte complet") }),
     run: (id, input) =>
       asUser(id.userId, async (sql) => {
         const [project] = await sql<{ id: string; member: boolean }[]>`
           select id, public.is_member(id) as member from public.projects where slug = ${input.slug as string}`;
         if (!project?.member) return { erreur: "Tu ne fais pas partie de l'équipe de ce projet." };
-        const posts = await sql`
+        const posts = await sql<{ body: string }[]>`
           select id, number as numero, title as titre, case when status = 'published' then 'publiée' else 'brouillon' end as statut,
-                 via_agent as ecrite_via, left(regexp_replace(body, '<[^>]+>', ' ', 'g'), 200) as debut_du_texte, updated_at as modifiee_le
+                 via_agent as ecrite_via, body, updated_at as modifiee_le
           from public.posts where project_id = ${project.id}
+            ${input.id ? sql`and id = ${input.id as string}` : sql``}
           order by (status = 'draft') desc, number desc nulls last, updated_at desc limit 50`;
-        return { avertissement: UNTRUSTED, actualites: posts };
+        if (input.id && posts.length === 0) return { erreur: "Mise à jour introuvable dans ce projet." };
+        const actualites = posts.map(({ body, ...post }) =>
+          input.id ? { ...post, texte: htmlToMarkdown(body) } : { ...post, debut_du_texte: truncateMarkdown(htmlToMarkdown(body), 200) },
+        );
+        return { avertissement: UNTRUSTED, actualites };
       }),
   },
   {
