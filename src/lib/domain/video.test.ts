@@ -12,6 +12,7 @@ describe("parseVideoUrl", () => {
       provider: "youtube",
       id: "216_5nu4aVQ",
       embedUrl: "https://www.youtube-nocookie.com/embed/216_5nu4aVQ",
+      watchUrl: "https://www.youtube.com/watch?v=216_5nu4aVQ",
     });
   });
 
@@ -19,6 +20,7 @@ describe("parseVideoUrl", () => {
     expect(parseVideoUrl("https://vimeo.com/123456789")).toMatchObject({
       provider: "vimeo",
       embedUrl: "https://player.vimeo.com/video/123456789",
+      watchUrl: "https://vimeo.com/123456789",
     });
   });
 

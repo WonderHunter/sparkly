@@ -153,6 +153,42 @@ describe("outils d'écriture (phase 2)", () => {
     expect(post).toMatchObject({ title: "Le saut est fini", status: "published" });
   });
 
+  it("lit et réécrit vidéos, tableaux et documents joints sans les perdre", async () => {
+    const doc = "http://127.0.0.1:54321/storage/v1/object/public/project-documents/p/u/regles_du_jeu.pdf";
+    const body =
+      "<p>Le trailer :</p>" +
+      '<iframe src="https://www.youtube-nocookie.com/embed/216_5nu4aVQ" title="Vidéo"></iframe>' +
+      "<table><tbody><tr><th><p>Niveau</p></th><th><p>Temps</p></th></tr><tr><td><p>1</p></td><td><p>42 s</p></td></tr></tbody></table>" +
+      `<p><a href="${doc}">regles_du_jeu.pdf</a> · PDF, 12 ko</p>`;
+    // Mise à jour écrite sur le site (éditeur) : le texte est déjà du HTML riche.
+    const [{ id }] = await sql`
+      insert into public.posts (project_id, author_id, title, body, status, via_agent)
+      select id, ${ALICE}, 'Écrite sur le site', ${body}, 'draft', ${AGENT} from public.projects where slug = ${NEON}
+      returning id`;
+
+    const read = (await runTool(tool("mes_devlogs"), identity, { slug: NEON, id }, null)) as { result: { actualites: { texte: string }[] } };
+    const texte = read.result.actualites[0].texte;
+    expect(texte).toContain("\nhttps://www.youtube.com/watch?v=216_5nu4aVQ\n");
+    expect(texte).toContain("| Niveau | Temps |\n| --- | --- |\n| 1 | 42 s |");
+    expect(texte).toContain(`[regles_du_jeu.pdf](${doc})`);
+
+    // L'agent ajoute une phrase à la fin : rien d'autre ne bouge.
+    await runTool(tool("modifier_devlog"), identity, { id, texte: `${texte}\n\nDeuxième vidéo :\n\nhttps://vimeo.com/123456789` }, null);
+    const [after] = await sql`select body from public.posts where id = ${id}`;
+    expect(after.body).toContain('<iframe src="https://www.youtube-nocookie.com/embed/216_5nu4aVQ"');
+    expect(after.body).toContain('<iframe src="https://player.vimeo.com/video/123456789"');
+    expect(after.body).toContain("<th><p>Niveau</p></th>");
+    expect(after.body).toContain(`<a href="${doc}"`);
+
+    const published = (await runTool(tool("publier_devlog"), identity, { id }, null)) as { result: { numero: number } };
+    const pub = (await runTool(tool("voir_actualites"), identity, { slug: NEON, numero: published.result.numero }, null)) as {
+      result: { actualites: { texte: string }[] };
+    };
+    expect(pub.result.actualites[0].texte).toContain("https://vimeo.com/123456789");
+    const list = (await runTool(tool("mes_devlogs"), identity, { slug: NEON }, null)) as { result: { actualites: { id: string; debut_du_texte: string }[] } };
+    expect(list.result.actualites.find((p) => p.id === id)?.debut_du_texte).toContain("Le trailer");
+  });
+
   it("refuse d'écrire dans le projet d'un autre groupe ou de commenter un brouillon invisible", async () => {
     expect(await runTool(tool("creer_devlog"), identity, { slug: "table-tempete", titre: "Intrus", texte: "x" }, null)).toEqual({
       error: "Tu ne fais pas partie de l'équipe de ce projet : modification impossible.",
