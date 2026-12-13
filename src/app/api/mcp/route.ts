@@ -66,8 +66,17 @@ async function route(req: Request) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+// Pas de flux SSE (GET) : Sparkly n'envoie jamais de notification, et ce flux restait ouvert jusqu'au délai
+// maximal de la fonction, ce qui épuisait le quota de CPU Vercel. La spec MCP autorise ce 405.
+export function GET() {
+  return new Response(null, { status: 405, headers: { ...CORS_HEADERS, Allow: "POST, DELETE, OPTIONS" } });
+}
+
+// Une requête qui traîne est coupée vite au lieu de consommer du CPU jusqu'à la limite.
+export const maxDuration = 30;
+
 export function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
-export { route as GET, route as POST, route as DELETE };
+export { route as POST, route as DELETE };
