@@ -237,3 +237,9 @@ test.describe("agents IA", () => {
     expect((await res.json()).error).toBe("invalid_client_metadata");
   });
 });
+
+test("le serveur MCP refuse le flux SSE (GET) au lieu de le laisser ouvert", async ({ request }) => {
+  const response = await request.get("/api/mcp");
+  expect(response.status()).toBe(405);
+  expect(response.headers()["allow"]).toContain("POST");
+});
