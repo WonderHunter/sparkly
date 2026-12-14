@@ -22,7 +22,12 @@ const handler = createMcpHandler(
       );
     }
   },
-  { serverInfo: { name: "sparkly", version: process.env.npm_package_version ?? "1.0.0" } },
+  {
+    serverInfo: { name: "sparkly", version: process.env.npm_package_version ?? "1.0.0" },
+    // Refuse subscriptions/listen : ce flux SSE restait ouvert jusqu'au délai maximal et épuisait le CPU Vercel.
+    // Sparkly n'envoie aucune notification, l'agent n'y perd rien.
+    maxSubscriptions: 0,
+  },
 );
 
 /** Requêtes dont la vérification du jeton a échoué pour une raison technique (base injoignable…). */

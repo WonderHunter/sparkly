@@ -129,6 +129,21 @@ test.describe("agents IA", () => {
 
     expect((await callTool(request, secret, "moi")).display_name).toBe("Alice Martin");
 
+    // Abonnement aux notifications (protocole 2026) : refusé tout de suite, pas de flux gardé ouvert.
+    const started = Date.now();
+    const listen = await request.post("/api/mcp", {
+      headers: {
+        Authorization: `Bearer ${secret}`, Accept: "application/json, text/event-stream", "Content-Type": "application/json",
+        "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "subscriptions/listen",
+      },
+      data: {
+        jsonrpc: "2.0", id: 2, method: "subscriptions/listen",
+        params: { notifications: { toolsListChanged: true }, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } },
+      },
+    });
+    expect((await listen.json()).error.message).toBe("Subscription limit reached");
+    expect(Date.now() - started).toBeLessThan(5000);
+
     // Phase 2 : l'agent écrit une actualité et un commentaire, signés « via » la clé.
     const post = await callTool(request, secret, "creer_devlog", {
       slug: "neon-pusher", titre: "Mise à jour écrite par un agent", texte: "## Avancée\n\nLe **mode deux joueurs** fonctionne.", publier: true,
